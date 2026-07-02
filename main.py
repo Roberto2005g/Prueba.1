@@ -1,7 +1,6 @@
 import database
 import operaciones
 
-
 def menu():
     client, db = database.conectar_bd()
 
@@ -15,10 +14,12 @@ def menu():
         print("[4] Buscar eventos por categoría")
         print("[5] Validar acceso a evento")
         print("[6] Top 3 eventos con más invitados confirmados")
-        print("[7] Salir")
+        print("[7] Consultar correos de invitados confirmados por evento")
+        print("[8] Consultar categoría por nombre de evento")
+        print("[9] Salir")
         print("=" * 60)
 
-        opcion = input("Selecciona una opción (1-7): ").strip()
+        opcion = input("Selecciona una opción (1-9): ").strip()
 
         if opcion == '1':
             operaciones.listar_eventos(db)
@@ -33,12 +34,15 @@ def menu():
         elif opcion == '6':
             operaciones.top_eventos_confirmados(db)
         elif opcion == '7':
+            operaciones.correos_confirmados_por_evento(db)
+        elif opcion == '8':
+            operaciones.categoria_por_evento(db)
+        elif opcion == '9':
             print("\nCerrando la conexión a la base de datos...")
             database.cerrar_bd(client)
             break
         else:
-            print("\n[!] Opción no válida. Por favor, ingresa un número del 1 al 7.")
-
+            print("\n[!] Opción no válida. Por favor, ingresa un número del 1 al 9.")
 
 if __name__ == "__main__":
     menu()

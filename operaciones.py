@@ -237,3 +237,92 @@ def top_eventos_confirmados(db):
         print(f"Error al ejecutar la agregación: {e}")
 
     pausa()
+
+    # --- 1. Consultar correos de invitados confirmados por evento ---
+
+def correos_confirmados_por_evento(db):
+    print("\n--- Correos de invitados confirmados por evento ---")
+    nombre_evento = input("Ingresa el nombre del evento (o parte de él): ").strip()
+
+    if not nombre_evento:
+        print("\n[!] El nombre no puede estar vacío.")
+        pausa()
+        return
+
+    eventos = db["eventos"]
+    
+    # Usamos un pipeline de agregación porque necesitamos hacer join ($lookup) 
+    # con la colección de invitados para obtener los correos.
+    pipeline = [
+        # 1. Buscamos el evento usando regex para mayor flexibilidad
+        {"$match": {"nombre": {"$regex": re.escape(nombre_evento), "$options": "i"}}},
+        
+        # 2. Desarmamos el arreglo de invitados del evento
+        {"$unwind": "$invitados"},
+        
+        # 3. Filtramos solo los que están confirmados en este evento
+        {"$match": {"invitados.estado": "confirmado"}},
+        
+        # 4. Hacemos lookup a la colección "invitados" para traer su correo
+        {"$lookup": {
+            "from": "invitados",
+            "localField": "invitados.rut",
+            "foreignField": "rut",
+            "as": "datos_invitado"
+        }},
+        {"$unwind": "$datos_invitado"}
+    ]
+
+    resultados = list(eventos.aggregate(pipeline))
+
+    if not resultados:
+        print(f"\n>> No se encontraron eventos con el nombre '{nombre_evento}' o no hay invitados confirmados.")
+    else:
+        # Agrupamos la salida por evento por si el regex coincide con más de un evento
+        eventos_encontrados = {}
+        for res in resultados:
+            evt_nombre = res["nombre"]
+            correo = res["datos_invitado"].get("correo", "Sin correo registrado")
+            nombre_inv = res["datos_invitado"].get("nombre", "Sin nombre")
+
+            if evt_nombre not in eventos_encontrados:
+                eventos_encontrados[evt_nombre] = []
+            eventos_encontrados[evt_nombre].append(f"{nombre_inv} | {correo}")
+
+        for evt, asistentes in eventos_encontrados.items():
+            print(f"\nEvento encontrado: {evt}")
+            print(f"Total confirmados: {len(asistentes)}")
+            for asistente in asistentes:
+                print(f" - {asistente}")
+
+    pausa()
+
+
+# --- 2. Consultar categoría por nombre de evento ---
+
+def categoria_por_evento(db):
+    print("\n--- Consultar categoría de un evento ---")
+    nombre_evento = input("Ingresa el nombre del evento (o parte de él): ").strip()
+
+    if not nombre_evento:
+        print("\n[!] El nombre no puede estar vacío.")
+        pausa()
+        return
+
+    eventos = db["eventos"]
+    
+    # Búsqueda simple usando regex (insensible a mayúsculas/minúsculas)
+    query = {"nombre": {"$regex": re.escape(nombre_evento), "$options": "i"}}
+    
+    # Proyección: solo traemos el nombre y la categoría para optimizar
+    resultados = list(eventos.find(query, {"_id": 0, "nombre": 1, "categoria": 1}))
+
+    if not resultados:
+        print(f"\n>> No se encontró ningún evento que coincida con '{nombre_evento}'.")
+    else:
+        print(f"\n>> Se encontraron {len(resultados)} evento(s):")
+        for evt in resultados:
+            print(f" - Evento: {evt.get('nombre')}")
+            print(f"   Categoría: {evt.get('categoria', 'Sin categoría definida')}\n")
+
+    pausa()
